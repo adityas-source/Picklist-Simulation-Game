@@ -1,0 +1,839 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WMS Picklist Simulator</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@500;600;700;800&family=DM+Sans:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --bg:#0f1117;--card:#1a1d27;--sf:#20232f;--sf2:#252834;
+  --b:#2e3244;--b2:#3a3f58;--b3:#4a5070;
+  --text:#e8eaf6;--text2:#9fa3c0;--text3:#5c6080;
+  --blue:#5b8af0;--bluedim:#1e2d52;--bluebd:#3a5cbf;
+  --green:#4ade80;--greendim:#14321e;--greenbd:#2d6b45;
+  --amber:#fbbf24;--amberdim:#2d2006;--amberbd:#7a5500;
+  --red:#f87171;--reddim:#2d0f0f;--redbd:#8b2020;
+  --purple:#a78bfa;--purpdim:#1e1040;
+  --teal:#34d399;--tealdim:#0d2e22;
+  --r:8px;--rl:12px;
+  --mono:'DM Mono',monospace;
+  --head:'Syne',sans-serif;
+  --body:'DM Sans',sans-serif;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+body{font-family:var(--body);background:var(--bg);color:var(--text);min-height:100vh;line-height:1.5}
+.page{max-width:1140px;margin:0 auto;padding:20px 16px}
+
+/* Header */
+.hdr{display:flex;align-items:center;gap:14px;margin-bottom:22px;padding-bottom:18px;border-bottom:1px solid var(--b)}
+.logo{width:38px;height:38px;border-radius:10px;background:var(--blue);display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.logo svg{width:20px;height:20px;stroke:#fff;fill:none;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.hdr h1{font-family:var(--head);font-size:18px;font-weight:800;letter-spacing:-.3px;color:var(--text)}
+.hdr p{font-size:12px;color:var(--text3);margin-top:1px}
+.ver-pill{margin-left:auto;font-size:10px;font-weight:600;padding:3px 10px;border-radius:99px;background:var(--bluedim);color:var(--blue);border:1px solid var(--bluebd);letter-spacing:.04em;flex-shrink:0}
+
+/* Card */
+.gc{background:var(--card);border-radius:16px;border:1px solid var(--b);padding:22px;box-shadow:0 2px 16px rgba(0,0,0,.4)}
+
+/* Progress */
+.pb{display:flex;gap:3px;margin-bottom:20px}
+.pd{height:3px;flex:1;border-radius:2px;background:var(--b2);transition:background .3s}
+.pd.done{background:var(--teal)}.pd.cur{background:var(--blue)}
+
+/* Phase header */
+.ptag{display:inline-block;font-size:10px;font-weight:700;padding:3px 10px;border-radius:99px;margin-bottom:6px;letter-spacing:.05em;text-transform:uppercase;font-family:var(--head)}
+.ptitle{font-family:var(--head);font-size:19px;font-weight:800;letter-spacing:-.4px;margin-bottom:4px}
+.pdesc{font-size:13px;color:var(--text2);line-height:1.7;margin-bottom:14px}
+
+/* Layout */
+.split{display:grid;grid-template-columns:1fr 300px;gap:12px;margin-bottom:12px;align-items:start}
+@media(max-width:840px){.split{grid-template-columns:1fr}}
+
+/* Panels */
+.rp,.ap{background:var(--sf);border-radius:var(--rl);padding:14px;border:1px solid var(--b)}
+.pnl-h{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:12px;display:flex;align-items:center;gap:8px;font-family:var(--head)}
+.ap{overflow-y:auto;max-height:600px}
+
+/* Rack visualization */
+.racks{display:flex;gap:6px;align-items:flex-end;flex-wrap:wrap;min-height:220px}
+.rc{display:flex;flex-direction:column;align-items:center;gap:3px}
+.seq-b{font-size:9px;font-weight:700;padding:2px 5px;border-radius:3px;text-align:center;min-width:22px;font-family:var(--mono);letter-spacing:.02em}
+.rbar{width:42px;height:180px;border-radius:5px;overflow:hidden;border:1.5px solid var(--b2);background:var(--sf2);display:flex;flex-direction:column;justify-content:flex-end;transition:border-color .25s,border-width .25s}
+.rbar.fwd{border:2px solid var(--blue)}.rbar.thr{border:2px solid var(--red)}
+.rseg{width:100%;transition:height .38s ease;flex-shrink:0;position:relative}
+.rseg.stale::after{content:'';position:absolute;inset:0;background:repeating-linear-gradient(-45deg,rgba(0,0,0,.55) 0 3px,transparent 3px 6px)}
+.rlbl{font-size:11px;font-weight:700;color:var(--text);margin-top:1px;font-family:var(--mono)}
+.rtot{font-size:10px;color:var(--text3);font-family:var(--mono)}
+.rbadge{font-size:9px;font-weight:600;padding:2px 5px;border-radius:3px;text-align:center;white-space:nowrap;min-height:14px;font-family:var(--mono)}
+
+/* Inputs */
+.flbl{font-size:12px;color:var(--text2);margin-bottom:3px;display:block;font-weight:500}
+input[type=number],input[type=text]{font-family:var(--mono);background:var(--sf2);border:1.5px solid var(--b2);border-radius:var(--r);color:var(--text);outline:none;transition:border-color .18s,box-shadow .18s}
+input:focus{border-color:var(--blue);box-shadow:0 0 0 3px rgba(91,138,240,.15)}
+input::placeholder{color:var(--text3)}
+
+/* Buttons */
+button{font-family:var(--body);cursor:pointer;border-radius:var(--r);font-weight:600;transition:all .15s;font-size:13px}
+.btn{background:var(--blue);color:#fff;border:none;padding:8px 18px}
+.btn:hover:not(:disabled){background:#4a79e0}.btn:disabled{opacity:.35;cursor:default}
+.btn-sec{background:transparent;color:var(--text2);border:1.5px solid var(--b2);padding:7px 18px}
+.btn-sec:hover:not(:disabled){background:var(--sf2)}.btn-sec:disabled{opacity:.35;cursor:default}
+.btn-ok{background:var(--green);color:#0a1f12;border:none;padding:8px 18px;font-weight:700}
+.btn-ok:hover{background:#3bc96d}
+.btn-rm{background:transparent;color:var(--red);border:1.5px solid var(--redbd);font-size:11px;padding:2px 8px;border-radius:5px}
+.btn-rm:hover{background:var(--reddim)}
+.btn-sm{font-size:12px;padding:5px 14px}
+
+/* Grid helpers */
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:7px}
+.g3{display:grid;grid-template-columns:1fr 1fr 1fr;gap:6px}
+.g4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr;gap:5px}
+.mt10{margin-top:10px}.mt8{margin-top:8px}.mt6{margin-top:6px}.mt4{margin-top:4px}
+.divider{height:1px;background:var(--b);margin:10px 0}
+.empty{font-size:13px;color:var(--text3);text-align:center;padding:22px 0}
+.hint{font-size:11px;color:var(--text3);line-height:1.6;margin-top:4px}
+
+/* Rack pill */
+.rpill{display:flex;align-items:center;gap:8px;padding:7px 10px;border-radius:var(--r);border:1px solid var(--b);background:var(--sf2);margin-bottom:5px}
+.rpill-n{font-size:13px;font-weight:700;flex:1;font-family:var(--mono)}
+.rpill-s{font-size:10px;font-weight:700;padding:1px 6px;border-radius:3px;background:var(--bluedim);color:var(--blue);font-family:var(--mono)}
+.rpill-q{font-size:11px;color:var(--text2);font-family:var(--mono)}
+
+/* Order cards */
+.ocard{border:1px solid var(--b);border-radius:var(--r);padding:10px 12px;background:var(--sf2);margin-bottom:6px;transition:border-color .2s}
+.ocard.pla{border:1.5px solid var(--blue)}
+.oid{font-size:13px;font-weight:700;font-family:var(--head)}
+.oalloc{font-family:var(--mono);font-size:10px;color:var(--text2);line-height:1.8;margin-top:3px}
+.ost{font-size:10px;font-weight:700;padding:2px 8px;border-radius:99px;display:inline-block;margin-top:4px;font-family:var(--head)}
+
+/* Formula box */
+.fbox{background:var(--bg);border:1px solid var(--b);border-radius:var(--r);padding:9px 11px;margin-top:6px}
+.ftit{font-size:11px;font-weight:700;margin-bottom:5px;color:var(--text);font-family:var(--head)}
+.fline{font-family:var(--mono);font-size:10px;color:var(--text2);line-height:1.9}
+.fres{font-family:var(--mono);font-size:10px;font-weight:500;color:var(--green);border-top:1px solid var(--b);margin-top:4px;padding-top:4px}
+.fglobal{background:var(--bluedim);border:1px solid var(--bluebd);border-radius:var(--r);padding:9px 11px;margin-bottom:8px}
+.fglobal .ftit{color:var(--blue)}
+.fglobal .fline{color:#9bb8f0}
+.fglobal .fres{color:var(--blue);border-color:var(--bluebd)}
+
+/* Movement cards */
+.mvc{background:var(--sf2);border:1px solid var(--b);border-radius:var(--rl);padding:12px;margin-bottom:8px}
+.mvc.stale{border-color:var(--redbd);background:rgba(45,15,15,.4)}
+.mvc-hd{display:flex;align-items:center;gap:8px;margin-bottom:10px;padding-bottom:8px;border-bottom:1px solid var(--b)}
+.mvc-nm{font-size:15px;font-weight:700;font-family:var(--mono)}
+.stale-t{font-size:9px;font-weight:700;padding:2px 7px;border-radius:99px;background:var(--reddim);color:var(--red);margin-left:auto;letter-spacing:.04em;text-transform:uppercase;font-family:var(--head)}
+.mv-lbl{font-size:11px;color:var(--text2);margin-bottom:3px;display:block;font-weight:500}
+.mv-ir{display:flex;align-items:center;gap:7px;margin-bottom:2px}
+.mv-diff{font-size:12px;font-weight:700;min-width:36px;font-family:var(--mono)}
+.mv-formula{font-family:var(--mono);font-size:10px;color:var(--text2);background:var(--bg);border-radius:5px;padding:6px 9px;margin-top:8px;line-height:1.8;border:1px solid var(--b)}
+
+/* Log */
+.logwrap{background:var(--sf);border-radius:var(--rl);padding:10px 14px;max-height:115px;overflow-y:auto;margin-bottom:12px;border:1px solid var(--b)}
+.logh{font-size:10px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin-bottom:6px;font-family:var(--head)}
+.le{font-family:var(--mono);font-size:11px;padding:3px 0;border-bottom:1px solid var(--b);color:var(--text2);line-height:1.5}
+.le:last-child{border:none}
+.le.imp{color:var(--text);font-weight:500}.le.w{color:var(--amber)}.le.g{color:var(--green)}.le.e{color:var(--red)}
+
+/* Nav */
+.nav{display:flex;align-items:center;gap:12px}
+.sc{flex:1;text-align:center;font-size:12px;color:var(--text3);font-family:var(--mono)}
+
+/* Legend */
+.lgnd{display:flex;gap:8px;flex-wrap:wrap;margin-bottom:12px}
+.li{display:flex;align-items:center;gap:5px;font-size:11px;color:var(--text2)}
+.lsw{width:11px;height:11px;border-radius:2px;flex-shrink:0}
+
+/* Recheck panel */
+.rcbox{border:1px solid var(--bluebd);border-radius:var(--r);padding:12px;background:var(--bluedim);margin-bottom:8px}
+.rct{font-size:13px;font-weight:700;color:var(--blue);margin-bottom:7px;font-family:var(--head)}
+.rcl{font-size:12px;padding:2px 0;color:var(--text2);font-family:var(--mono);line-height:1.5}
+.rcl.ok{color:var(--green)}.rcl.chg{color:var(--amber)}.rcl.rr{color:var(--blue)}.rcl.bwd{color:var(--text3);font-style:italic}
+.fw-banner{background:var(--amberdim);border-radius:var(--r);padding:8px 12px;font-size:12px;color:var(--amber);margin:7px 0;font-weight:600;border:1px solid var(--amberbd);font-family:var(--mono)}
+
+/* Sequence path */
+.seqpath{display:flex;align-items:center;gap:4px;flex-wrap:wrap;padding:10px 12px;background:var(--sf2);border-radius:var(--r);margin-bottom:10px;border:1px solid var(--b)}
+.seqnode{font-size:11px;font-weight:600;padding:3px 8px;border-radius:5px;background:var(--sf);border:1px solid var(--b2);color:var(--text);font-family:var(--mono);transition:all .2s}
+.seqarrow{font-size:12px;color:var(--text3)}
+
+/* Global inventory stats strip */
+.inv-strip{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-bottom:14px}
+.inv-stat{background:var(--sf2);border:1px solid var(--b);border-radius:var(--r);padding:9px 12px;text-align:center}
+.inv-stat-n{font-size:20px;font-weight:700;font-family:var(--mono);letter-spacing:-.5px}
+.inv-stat-l{font-size:10px;color:var(--text3);margin-top:2px;letter-spacing:.04em;text-transform:uppercase;font-family:var(--head)}
+
+/* Section dividers */
+.sec-head{font-size:11px;font-weight:700;color:var(--text3);text-transform:uppercase;letter-spacing:.08em;margin:14px 0 9px;font-family:var(--head);display:flex;align-items:center;gap:8px}
+.sec-head::after{content:'';flex:1;height:1px;background:var(--b)}
+
+/* Summary */
+.smrow{display:flex;justify-content:space-between;align-items:center;padding:7px 0;border-bottom:1px solid var(--b);font-size:13px}
+.smrow:last-child{border:none}
+
+/* Callout */
+.callout{background:var(--bluedim);border:1px solid var(--bluebd);border-radius:var(--r);padding:12px 14px;margin-bottom:14px}
+.callout p{font-size:13px;color:#9bb8f0;line-height:1.65}
+
+/* Global check box */
+.gcheck{background:var(--sf2);border:1px solid var(--b2);border-radius:var(--r);padding:10px 12px;margin-bottom:8px}
+.gcheck-t{font-size:11px;font-weight:700;color:var(--text2);margin-bottom:6px;font-family:var(--head)}
+.gcheck-row{display:flex;justify-content:space-between;font-family:var(--mono);font-size:11px;padding:2px 0}
+.gcheck-row span:first-child{color:var(--text2)}.gcheck-row span:last-child{color:var(--text);font-weight:500}
+.gcheck-res{font-family:var(--mono);font-size:12px;font-weight:600;color:var(--blue);border-top:1px solid var(--b);margin-top:5px;padding-top:5px}
+</style>
+</head>
+<body>
+<div class="page">
+<header class="hdr">
+  <div class="logo"><svg viewBox="0 0 24 24"><rect x="2" y="3" width="20" height="4" rx="1"/><rect x="2" y="10" width="20" height="4" rx="1"/><rect x="2" y="17" width="20" height="4" rx="1"/><line x1="6" y1="5" x2="6" y2="5"/><line x1="6" y1="12" x2="6" y2="12"/></svg></div>
+  <div><h1>WMS Picklist Simulator</h1><p>Total inventory → unblocked check → rack-level forward-path allocation</p></div>
+  <span class="ver-pill">v3.0 — Logic rebuild</span>
+</header>
+<div class="gc" id="root"></div>
+</div>
+
+<script>
+/* ── COLOUR MAP ─────────────────────────────────────────────────────── */
+const OC=[
+  {f:'#818cf8',bg:'#1e1b4b',t:'#c7d2fe'},{f:'#34d399',bg:'#064e3b',t:'#6ee7b7'},
+  {f:'#fbbf24',bg:'#451a03',t:'#fde68a'},{f:'#f87171',bg:'#450a0a',t:'#fca5a5'},
+  {f:'#60a5fa',bg:'#1e3a5f',t:'#93c5fd'},{f:'#f472b6',bg:'#500724',t:'#f9a8d4'},
+  {f:'#4ade80',bg:'#052e16',t:'#86efac'},{f:'#a78bfa',bg:'#2e1065',t:'#c4b5fd'},
+];
+const AVAIL='#22d3ee';
+const LOST_C='#64748b'; const DAM_C='#f472b6';
+
+const PHASES=[
+  {label:'Rack setup',bg:'#1a1d27',tc:'#9fa3c0'},
+  {label:'Add flags',bg:'#2d2006',tc:'#fbbf24'},
+  {label:'Add orders',bg:'#1e2d52',tc:'#5b8af0'},
+  {label:'Review',bg:'#0d2e22',tc:'#4ade80'},
+  {label:'Movement + orders',bg:'#2d0f0f',tc:'#f87171'},
+  {label:'Run picklists',bg:'#2e1065',tc:'#a78bfa'},
+  {label:'Complete',bg:'#0d2e22',tc:'#4ade80'},
+];
+
+const S={phase:0,racks:[],orders:[],log:[],rCtr:0,oCtr:0,sCtr:0,activeOrder:null,recheckResult:null};
+const ROOT=()=>document.getElementById('root');
+
+/* ── UTILITIES ────────────────────────────────────────────────────── */
+function addLog(t,c=''){S.log.unshift({t,c});if(S.log.length>80)S.log.pop();}
+function getRack(id){return S.racks.find(r=>r.id===id);}
+function getOrder(id){return S.orders.find(o=>o.id===id);}
+function orderIdx(id){return S.orders.findIndex(o=>o.id===id);}
+function oc(id){return OC[orderIdx(id)%OC.length];}
+function sortedRacks(){return[...S.racks].sort((a,b)=>a.seq-b.seq);}
+function activeOrders(){return S.orders.filter(o=>!['complete','cancelled'].includes(o.status));}
+function getMaxTotal(){return Math.max(...S.racks.map(r=>r.total),1);}
+
+/* ── CORE INVENTORY ENGINE ────────────────────────────────────────── */
+
+// How much of a rack is reserved by OTHER active orders (not exclId)
+function getRackBlocked(rackId, exclId=null){
+  return activeOrders()
+    .filter(o=>o.id!==exclId)
+    .reduce((s,o)=>s+(o.alloc[rackId]||0),0);
+}
+
+// How much of a rack is assignable right now (rack-level, accounts for flags + blocks)
+function getAssignable(rackId, exclId=null){
+  const r=getRack(rackId); if(!r) return 0;
+  const blocked=getRackBlocked(rackId,exclId);
+  return Math.max(0, r.total - blocked - r.lost - r.damaged);
+}
+
+// GLOBAL: total physical inventory
+function getTotalInventory(){
+  return S.racks.reduce((s,r)=>s+r.total,0);
+}
+
+// GLOBAL: total units committed by OTHER active orders (exclId excluded)
+function getTotalCommitted(exclId=null){
+  return activeOrders()
+    .filter(o=>o.id!==exclId)
+    .reduce((s,o)=>s+Object.values(o.alloc).reduce((a,v)=>a+v,0),0);
+}
+
+// GLOBAL: total assignable across all racks (summed rack-level, natural ceiling)
+function getTotalAssignable(exclId=null){
+  return S.racks.reduce((s,r)=>s+getAssignable(r.id,exclId),0);
+}
+
+// GLOBAL: total flagged (lost + damaged) across all racks
+function getTotalFlagged(){
+  return S.racks.reduce((s,r)=>s+r.lost+r.damaged,0);
+}
+
+/*  Global unblocked = min(sum-rack-assignables, total_inv - total_committed - total_flagged)
+    Subtracting flagged at the global level ensures that when all inventory is
+    either committed or flagged, the ceiling is 0 regardless of movement.
+    Movement between racks redistributes physical stock but does not change
+    Total_Inventory, so Global_Unblocked stays stable through movements.     */
+function getGlobalUnblocked(exclId=null){
+  const globalCap = Math.max(0, getTotalInventory() - getTotalCommitted(exclId) - getTotalFlagged());
+  const rackSum   = getTotalAssignable(exclId);
+  return Math.min(globalCap, rackSum);
+}
+
+function isStale(rackId){
+  const r=getRack(rackId); if(!r) return false;
+  const tb=activeOrders().reduce((s,o)=>s+(o.alloc[rackId]||0),0);
+  return tb > r.total;
+}
+
+/* ── ORDER ALLOCATION ─────────────────────────────────────────────── */
+function allocateOrder(orderId){
+  const order=getOrder(orderId);
+  order.alloc={};
+
+  // Step 1 — global unblocked ceiling
+  const globalUnblocked = getGlobalUnblocked(orderId);
+  const canFulfill = Math.min(order.qty, globalUnblocked);
+
+  if(canFulfill===0){
+    order.status='no-stock'; order.unfulfilled=order.qty;
+    addLog(orderId+': no unblocked stock globally (need '+order.qty+', global unblocked='+globalUnblocked+')','e');
+    return;
+  }
+
+  // Step 2 — rack-level allocation in sequence order
+  let rem=canFulfill;
+  for(const rack of sortedRacks()){
+    if(rem<=0) break;
+    const a=getAssignable(rack.id,orderId);
+    const take=Math.min(a,rem);
+    if(take>0){ order.alloc[rack.id]=take; rem-=take; }
+  }
+
+  order.unfulfilled=order.qty-canFulfill;
+  if(order.unfulfilled===0){ order.status='allocated'; }
+  else if(canFulfill>0){
+    order.status='partial';
+    addLog(orderId+': partial — '+order.unfulfilled+' unfulfilled (global unblocked='+globalUnblocked+')','w');
+    return;
+  }
+  addLog(orderId+' allocated: '+Object.entries(order.alloc).map(([r,q])=>r+'='+q).join(', '),'g');
+}
+
+/* ── RECHECK (INSTANTANEOUS) ──────────────────────────────────────── */
+function doRecheck(orderId){
+  const order=getOrder(orderId);
+  const oldAlloc={...order.alloc};
+  order.alloc={};
+
+  const sr=sortedRacks();
+  const origRacks=sr.filter(r=>oldAlloc[r.id]);
+
+  // Step 1 — global ceiling re-evaluated at pick time
+  const globalUnblocked=getGlobalUnblocked(orderId);
+  const canFulfill=Math.min(order.qty, globalUnblocked);
+
+  const report=[];
+  const newAlloc={};
+  let remaining=canFulfill;
+  let fwdThr=-Infinity;
+
+  // Pass 1 — work through original rack allocations in seq order
+  for(const rack of sr){
+    const old=oldAlloc[rack.id]||0;
+    if(!old) continue;
+    if(remaining<=0){
+      report.push({rackId:rack.id,old,take:0,seq:rack.seq,dropped:true,reason:'fulfilled'});
+      continue;
+    }
+    const assignable=getAssignable(rack.id,orderId);
+    // take what's available at this rack (not capped by old alloc — fresh calculation)
+    const take=Math.min(assignable,remaining);
+
+    if(take<old){
+      // this rack is stale or reduced — raise forward threshold
+      fwdThr=Math.max(fwdThr,rack.seq);
+      report.push({rackId:rack.id,old,take,assignable,seq:rack.seq,dropped:take===0,reduced:take>0&&take<old});
+    } else {
+      report.push({rackId:rack.id,old,take,assignable,seq:rack.seq,same:true});
+    }
+    if(take>0){newAlloc[rack.id]=take;remaining-=take;}
+  }
+
+  // Pass 2 — forward path only (seq > fwdThr) for any deficit
+  const skippedBwd=[];
+  if(remaining>0){
+    for(const rack of sr){
+      if(remaining<=0) break;
+      if(oldAlloc[rack.id]) continue; // already handled in pass 1
+      const assignable=getAssignable(rack.id,orderId);
+      if(rack.seq<=fwdThr){
+        if(assignable>0) skippedBwd.push({rackId:rack.id,seq:rack.seq,assignable});
+        continue;
+      }
+      const take=Math.min(assignable,remaining);
+      if(take>0){
+        newAlloc[rack.id]=take; remaining-=take;
+        report.push({rackId:rack.id,old:0,take,assignable,seq:rack.seq,rerouted:true});
+      }
+    }
+  }
+
+  order.alloc=newAlloc;
+  // unfulfilled = original deficit (global cap) + any still-unresolved deficit after forward search
+  order.unfulfilled=(order.qty-canFulfill)+remaining;
+
+  if(order.unfulfilled===0) order.status='ready';
+  else if(order.unfulfilled===order.qty) order.status='no-stock';
+  else order.status='partial';
+
+  return{oldAlloc,newAlloc,report,skippedBwd,unfulfilled:order.unfulfilled,fwdThr,canFulfill,globalUnblocked,totalInv:getTotalInventory(),totalCommitted:getTotalCommitted(orderId),totalFlagged:getTotalFlagged()};
+}
+
+/* ── ACTIONS ─────────────────────────────────────────────────────── */
+function addRack(){
+  const nm=(document.getElementById('rn')||{}).value||('R'+(S.rCtr+1));
+  const qv=parseInt((document.getElementById('rq')||{}).value)||0;
+  const sv=parseInt((document.getElementById('rs')||{}).value);
+  if(qv<=0){alert('Enter total qty > 0');return;}
+  S.rCtr++;S.sCtr++;
+  const id=nm.trim()||('R'+S.rCtr);
+  if(S.racks.find(r=>r.id===id)){alert('Rack '+id+' already exists');return;}
+  const seq=isNaN(sv)?S.sCtr:sv;
+  S.racks.push({id,total:qv,lost:0,damaged:0,seq});
+  addLog(id+' racked in: '+qv+' (seq '+seq+')','g');
+  render();
+}
+function removeRack(id){
+  if(S.orders.some(o=>o.alloc[id])){alert('Cannot remove rack with active allocations');return;}
+  S.racks=S.racks.filter(r=>r.id!==id);addLog(id+' removed');render();
+}
+
+function addOrderFromEl(qId){
+  const qv=parseInt((document.getElementById(qId)||{}).value)||0;
+  if(qv<=0){alert('Enter required qty > 0');return;}
+  if(!S.racks.length){alert('Add racks first');return;}
+  S.oCtr++;const id='O'+S.oCtr;
+  S.orders.push({id,qty:qv,alloc:{},status:'pending',unfulfilled:0});
+  allocateOrder(id);
+  const el=document.getElementById(qId);if(el)el.value='';
+  render();
+}
+
+function applyMovement(){
+  S.racks.forEach(r=>{
+    // quantity
+    const eq=document.getElementById('mv_'+r.id);
+    if(eq){const nv=parseInt(eq.value);if(!isNaN(nv)&&nv>=0&&nv!==r.total){addLog(r.id+': qty '+r.total+'\u2192'+nv,'w');r.total=nv;}}
+    // sequence
+    const es=document.getElementById('mvs_'+r.id);
+    if(es){const ns=parseInt(es.value);if(!isNaN(ns)&&ns>0&&ns!==r.seq){addLog(r.id+': seq '+r.seq+'\u2192'+ns);r.seq=ns;}}
+    // flags
+    const el=document.getElementById('mvl_'+r.id);
+    if(el){const nv=Math.min(parseInt(el.value)||0,r.total);if(nv!==r.lost){addLog(r.id+': lost flag '+r.lost+'\u2192'+nv,'w');r.lost=nv;}}
+    const ed=document.getElementById('mvd_'+r.id);
+    if(ed){const nv=Math.min(parseInt(ed.value)||0,r.total);if(nv!==r.damaged){addLog(r.id+': damaged flag '+r.damaged+'\u2192'+nv,'w');r.damaged=nv;}}
+  });
+  // new rack
+  const nn=(document.getElementById('mv_nn')||{}).value;
+  const nq=parseInt((document.getElementById('mv_nq')||{}).value)||0;
+  const ns=parseInt((document.getElementById('mv_ns')||{}).value)||0;
+  if(nn&&nn.trim()&&nq>0){
+    const nid=nn.trim();
+    if(!S.racks.find(r=>r.id===nid)){
+      S.rCtr++;S.sCtr++;
+      S.racks.push({id:nid,total:nq,lost:0,damaged:0,seq:ns>0?ns:S.sCtr});
+      addLog(nid+' added: '+nq+' units','g');
+    }
+    const el=document.getElementById('mv_nn');if(el)el.value='';
+    const e2=document.getElementById('mv_nq');if(e2)e2.value='';
+  }
+  render();
+}
+
+function startPicklist(orderId){
+  S.activeOrder=orderId;
+  // INSTANTANEOUS — no delay
+  S.recheckResult=doRecheck(orderId);
+  addLog('Recheck: '+orderId+' | global-unblocked='+S.recheckResult.globalUnblocked+' | fwd-thr='+(S.recheckResult.fwdThr>-Infinity?S.recheckResult.fwdThr:'none'),'imp');
+  render();
+}
+function cancelRecheck(){S.activeOrder=null;S.recheckResult=null;render();}
+function confirmPicked(orderId){
+  const order=getOrder(orderId);
+  for(const[rid,qty]of Object.entries(order.alloc)){
+    const r=getRack(rid);if(r){r.total=Math.max(0,r.total-qty);addLog(rid+': picked '+qty+', left='+r.total,'g');}
+  }
+  order.status='complete';addLog(orderId+': COMPLETE','g');
+  S.activeOrder=null;S.recheckResult=null;render();
+}
+function nextPhase(){if(canAdvance())S.phase=Math.min(6,S.phase+1);render();}
+function prevPhase(){S.phase=Math.max(0,S.phase-1);render();}
+function resetGame(){Object.assign(S,{phase:0,racks:[],orders:[],log:[],rCtr:0,oCtr:0,sCtr:0,activeOrder:null,recheckResult:null});render();}
+function canAdvance(){
+  if(S.phase===0)return S.racks.length>0;
+  if(S.phase===2)return S.orders.length>0;
+  if(S.phase===5)return!S.orders.some(o=>['allocated','ready','partial','no-stock'].includes(o.status));
+  return true;
+}
+
+/* ── LIVE FORMULA UPDATE ──────────────────────────────────────────── */
+function updateMvFormula(rackId){
+  const el=document.getElementById('mvfml_'+rackId);if(!el)return;
+  const r=getRack(rackId);if(!r)return;
+  const qty=Math.max(0,parseInt((document.getElementById('mv_'+rackId)||{}).value)||0);
+  const lost=Math.min(parseInt((document.getElementById('mvl_'+rackId)||{}).value)||0,qty);
+  const dmg=Math.min(parseInt((document.getElementById('mvd_'+rackId)||{}).value)||0,qty);
+  const blocked=getRackBlocked(rackId);
+  const result=Math.max(0,qty-blocked-lost-dmg);
+  el.innerHTML=qty+' &minus; '+blocked+'<sub>blk</sub> &minus; '+lost+'<sub>lost</sub> &minus; '+dmg+'<sub>dmg</sub> = <strong style="color:#4ade80">'+result+' assignable</strong>';
+}
+
+/* ── RENDER HELPERS ───────────────────────────────────────────────── */
+function statusBadge(s){
+  const m={pending:['#1a1d27','#5c6080','Pending'],allocated:['#064e3b','#4ade80','Allocated'],partial:['#451a03','#fbbf24','Partial'],'no-stock':['#450a0a','#f87171','No stock'],ready:['#1e2d52','#5b8af0','Ready'],complete:['#064e3b','#4ade80','Complete']};
+  const[bg,tc,lbl]=m[s]||m.pending;
+  return`<span class="ost" style="background:${bg};color:${tc}">${lbl}</span>`;
+}
+function allocStr(alloc){
+  return sortedRacks().filter(r=>alloc[r.id]).map(r=>`${r.id}(S${r.seq})=${alloc[r.id]}`).join(' + ')||'—';
+}
+function renderLegend(){
+  const used=S.orders.filter(o=>!['complete','cancelled'].includes(o.status));
+  if(!used.length&&!S.orders.some(o=>o.status==='complete'))return'';
+  const bits=[`<div class="li"><div class="lsw" style="background:${AVAIL}"></div>Free</div>`];
+  used.forEach(o=>{const c=oc(o.id);bits.push(`<div class="li"><div class="lsw" style="background:${c.f}"></div>${o.id}</div>`);});
+  if(S.racks.some(r=>r.lost>0))bits.push(`<div class="li"><div class="lsw" style="background:${LOST_C}"></div>Lost flag</div>`);
+  if(S.racks.some(r=>r.damaged>0))bits.push(`<div class="li"><div class="lsw" style="background:${DAM_C}"></div>Damaged flag</div>`);
+  return`<div class="lgnd">${bits.join('')}</div>`;
+}
+function renderSeqPath(fwdThr=null){
+  const sr=sortedRacks();if(!sr.length)return'';
+  const nodes=sr.map(r=>{
+    const isFwd=fwdThr!==null&&r.seq>fwdThr,isThr=fwdThr!==null&&r.seq===fwdThr;
+    const s=isFwd?'background:var(--bluedim);color:var(--blue);border-color:var(--bluebd)':isThr?'background:var(--reddim);color:var(--red);border-color:var(--redbd)':'';
+    return`<span class="seqnode" style="${s}">${r.id}<sup style="font-size:8px">${r.seq}</sup></span>`;
+  });
+  const arr=nodes.map((n,i)=>i<nodes.length-1?[n,'<span class="seqarrow">›</span>']:[n]).flat();
+  const note=fwdThr!==null&&fwdThr>-Infinity?`<div style="font-size:11px;color:var(--amber);margin-top:5px;font-weight:600">Forward path: only seq &gt; ${fwdThr}</div>`:'';
+  return`<div class="seqpath">${arr.join('')}</div>${note}`;
+}
+function renderInvStrip(){
+  const total=getTotalInventory();
+  const committed=getTotalCommitted();
+  const unblocked=getGlobalUnblocked();
+  const flags=S.racks.reduce((s,r)=>s+r.lost+r.damaged,0);
+  return`<div class="inv-strip">
+    <div class="inv-stat"><div class="inv-stat-n" style="color:var(--text)">${total}</div><div class="inv-stat-l">Total inventory</div></div>
+    <div class="inv-stat"><div class="inv-stat-n" style="color:var(--red)">${committed}</div><div class="inv-stat-l">Committed</div></div>
+    <div class="inv-stat"><div class="inv-stat-n" style="color:var(--amber)">${flags}</div><div class="inv-stat-l">Flagged</div></div>
+    <div class="inv-stat"><div class="inv-stat-n" style="color:var(--teal)">${unblocked}</div><div class="inv-stat-l">Unblocked</div></div>
+  </div>`;
+}
+function renderRackBars(fwdHL=null){
+  if(!S.racks.length)return'<div class="empty">No racks added yet</div>';
+  const maxT=getMaxTotal(),PX=180/maxT;
+  return sortedRacks().map(rack=>{
+    const stale=isStale(rack.id);
+    const isFwd=fwdHL!==null&&rack.seq>fwdHL,isThr=fwdHL!==null&&rack.seq===fwdHL;
+    const seqS=isFwd?'background:var(--bluedim);color:var(--blue)':isThr?'background:var(--reddim);color:var(--red)':'background:var(--bluedim);color:var(--blue)';
+    const barCls='rbar'+(isFwd?' fwd':isThr?' thr':'');
+    const segs=activeOrders().filter(o=>(o.alloc[rack.id]||0)>0).map(o=>{
+      const qty=o.alloc[rack.id],h=Math.max(qty*PX,2),c=oc(o.id);
+      return`<div class="rseg${qty>rack.total?' stale':''}" style="height:${h}px;background:${c.f}" title="${o.id}: ${qty}"></div>`;
+    }).join('');
+    const tb=activeOrders().reduce((s,o)=>s+(o.alloc[rack.id]||0),0);
+    const avail=Math.max(0,rack.total-tb-rack.lost-rack.damaged);
+    const lostH=Math.max(rack.lost*PX,0),damH=Math.max(rack.damaged*PX,0),availH=Math.max(avail*PX,0);
+    const availSeg=avail>0?`<div class="rseg" style="height:${availH}px;background:${AVAIL}" title="Free: ${avail}"></div>`:'';
+    const lostSeg=rack.lost>0?`<div class="rseg" style="height:${lostH}px;background:${LOST_C};opacity:.7" title="Lost: ${rack.lost}"></div>`:'';
+    const damSeg=rack.damaged>0?`<div class="rseg" style="height:${damH}px;background:${DAM_C};opacity:.7" title="Damaged: ${rack.damaged}"></div>`:'';
+    const badge=avail>0?`<div class="rbadge" style="background:#0d2e22;color:#4ade80">${avail}</div>`:rack.total===0?`<div class="rbadge" style="color:var(--text3)">∅</div>`:`<div class="rbadge" style="background:var(--reddim);color:var(--red)">full</div>`;
+    return`<div class="rc">
+      <div class="seq-b" style="${seqS}">S${rack.seq}</div>
+      <div class="${barCls}">${availSeg}${lostSeg}${damSeg}${segs}</div>
+      <div class="rlbl">${rack.id}</div>
+      <div class="rtot">${rack.total}</div>
+      ${badge}
+      ${rack.lost>0?`<div class="rbadge" style="background:#1a1a00;color:${LOST_C};margin-top:1px">L${rack.lost}</div>`:''}
+      ${rack.damaged>0?`<div class="rbadge" style="background:#1a0014;color:${DAM_C};margin-top:1px">D${rack.damaged}</div>`:''}
+      ${stale?`<div class="rbadge" style="background:var(--reddim);color:var(--red);margin-top:1px">stale</div>`:''}
+    </div>`;
+  }).join('');
+}
+
+/* ── ADD ORDER WIDGET (reused in phase 2 and phase 4) ─────────────── */
+function addOrderWidget(qId){
+  const total=getTotalInventory();const committed=getTotalCommitted();const flagged=getTotalFlagged();const unblocked=getGlobalUnblocked();
+  return`<div class="fglobal">
+    <div class="ftit">Global check before allocation</div>
+    <div class="fline">Total inventory  : ${total}</div>
+    <div class="fline">Committed (others): − ${committed}</div>
+    <div class="fline">Flagged (L+D)     : − ${flagged}</div>
+    <div class="fres">Max allocatable   : max(0, ${total}−${committed}−${flagged}) = ${unblocked} units</div>
+  </div>
+  <label class="flbl">Required quantity</label>
+  <input id="${qId}" type="number" min="1" placeholder="e.g. 120" style="width:100%;height:34px;padding:0 10px;font-size:13px" onkeydown="if(event.key==='Enter')addOrderFromEl('${qId}')">
+  <button class="btn mt6" style="width:100%;padding:9px" onclick="addOrderFromEl('${qId}')">Add order &amp; allocate</button>
+  <div class="hint mt6">Allocation: global ceiling first → then rack-by-rack in sequence order.</div>`;
+}
+
+/* ── PHASE RENDERERS ──────────────────────────────────────────────── */
+function p0(){
+  const ns=S.sCtr+1;
+  const list=sortedRacks().map(r=>`<div class="rpill">
+    <span class="rpill-n">${r.id}</span>
+    <span class="rpill-s">S${r.seq}</span>
+    <span class="rpill-q">${r.total} units</span>
+    <button class="btn-rm" onclick="removeRack('${r.id}')">remove</button>
+  </div>`).join('');
+  return`<div class="callout"><p><strong style="color:#93c5fd">How to play:</strong> 7 phases. Add racks (with sequence numbers) → flag lost/damaged inventory → place orders → review → simulate movement (edit quantities + flags + add new orders) → run picklists with live recheck → view summary.</p></div>
+  <div class="aph">Add a rack</div>
+  <div class="g3">
+    <div><label class="flbl">Rack name</label><input id="rn" type="text" placeholder="R1" style="width:100%;height:34px;padding:0 9px;font-size:13px" onkeydown="if(event.key==='Enter')addRack()"></div>
+    <div><label class="flbl">Total qty</label><input id="rq" type="number" min="1" placeholder="500" style="width:100%;height:34px;padding:0 9px;font-size:13px" onkeydown="if(event.key==='Enter')addRack()"></div>
+    <div><label class="flbl">Sequence</label><input id="rs" type="number" min="1" value="${ns}" style="width:100%;height:34px;padding:0 9px;font-size:13px" onkeydown="if(event.key==='Enter')addRack()"></div>
+  </div>
+  <button class="btn mt6" style="width:100%;padding:9px" onclick="addRack()">Add rack</button>
+  <div class="divider mt10"></div>
+  ${list||'<div class="empty">No racks yet</div>'}
+  <div class="hint">Lower sequence = picked first. Forward path NF resolution uses sequences ascending.</div>`;
+}
+function p1(){
+  if(!S.racks.length)return'<div class="empty">No racks to flag</div>';
+  const rows=sortedRacks().map(r=>`<div style="padding:9px 0;border-bottom:1px solid var(--b)">
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:7px">
+      <span style="font-size:14px;font-weight:700;font-family:var(--mono)">${r.id}</span>
+      <span style="font-size:10px;font-weight:700;color:var(--blue);padding:2px 7px;border-radius:99px;background:var(--bluedim)">S${r.seq}</span>
+      <span style="font-size:11px;color:var(--text2)">${r.total} units</span>
+    </div>
+    <div class="g2">
+      <div><label class="flbl" style="color:var(--amber)">Pending lost</label>
+        <input type="number" min="0" max="${r.total}" value="${r.lost}" style="width:100%;height:30px;padding:0 8px;font-size:13px;border:1.5px solid var(--amberbd);background:var(--amberdim)" oninput="(()=>{const ra=S.racks.find(x=>x.id==='${r.id}');if(ra){ra.lost=Math.min(parseInt(this.value)||0,ra.total);}renderActionOnly()})()">
+      </div>
+      <div><label class="flbl" style="color:${DAM_C}">Pending damaged</label>
+        <input type="number" min="0" max="${r.total}" value="${r.damaged}" style="width:100%;height:30px;padding:0 8px;font-size:13px;border:1.5px solid var(--redbd);background:var(--reddim)" oninput="(()=>{const ra=S.racks.find(x=>x.id==='${r.id}');if(ra){ra.damaged=Math.min(parseInt(this.value)||0,ra.total);}renderActionOnly()})()">
+      </div>
+    </div>
+    ${r.lost>0||r.damaged>0?`<div class="fbox" style="margin-top:6px"><div class="fline">${r.total} &minus; ${r.lost}(lost) &minus; ${r.damaged}(dmg) = <strong style="color:var(--green)">${Math.max(0,r.total-r.lost-r.damaged)}</strong> assignable</div></div>`:''}
+  </div>`).join('');
+  return`<div class="aph">Flag inventory (optional)</div>${rows}<div class="hint mt8">Flagged qty is excluded from all assignment calculations — at creation, at recheck, and for new orders.</div>`;
+}
+function p2(){
+  const olist=S.orders.map(o=>{const c=oc(o.id);
+    return`<div class="ocard" style="border-left:3px solid ${c.f}">
+      <div style="display:flex;align-items:center;gap:7px">
+        <span class="oid" style="color:${c.t}">${o.id}</span>
+        <span style="font-size:11px;color:var(--text2)">${o.qty} units</span>
+        <span style="margin-left:auto">${statusBadge(o.status)}</span>
+      </div>
+      <div class="oalloc">${allocStr(o.alloc)}</div>
+      ${o.unfulfilled>0?`<div style="font-size:11px;color:var(--red);margin-top:2px">${o.unfulfilled} units not allocated</div>`:''}
+    </div>`;
+  }).join('');
+  return`<div class="aph">Add orders</div>
+  ${addOrderWidget('oq2')}
+  <div class="divider mt10"></div>
+  <div class="aph">Allocated orders</div>
+  ${olist||'<div class="empty">No orders yet — add one above</div>'}`;
+}
+function p3(){
+  if(!S.orders.length)return'<div class="empty">No picklists</div>';
+  return`<div class="aph">Picklist allocation review</div>`+S.orders.map(o=>{
+    const c=oc(o.id);
+    const rlines=sortedRacks().filter(r=>o.alloc[r.id]).map(r=>{
+      const rk=getRack(r.id),bl=getRackBlocked(r.id,o.id),as=getAssignable(r.id,o.id);
+      return`<div class="fbox" style="margin-bottom:4px">
+        <div class="ftit">${r.id} (S${r.seq}) → assign ${o.alloc[r.id]}</div>
+        <div class="fline">${rk.total} &minus; ${bl}(blk) &minus; ${rk.lost}(lost) &minus; ${rk.damaged}(dmg) = ${as} assignable</div>
+      </div>`;
+    }).join('');
+    const gu=getGlobalUnblocked(o.id);
+    const comm=getTotalCommitted(o.id);
+    const flagged=getTotalFlagged();
+    return`<div class="ocard" style="border-left:3px solid ${c.f};margin-bottom:9px">
+      <div style="display:flex;align-items:center;gap:7px;margin-bottom:5px">
+        <span class="oid" style="color:${c.t}">${o.id}</span>
+        <span style="font-size:11px;color:var(--text2)">${o.qty} units</span>
+        ${statusBadge(o.status)}
+      </div>
+      <div class="gcheck"><div class="gcheck-t">Global check at allocation</div>
+        <div class="gcheck-row"><span>Total inventory</span><span>${getTotalInventory()}</span></div>
+        <div class="gcheck-row"><span>Committed by others</span><span>− ${comm}</span></div>
+        <div class="gcheck-row"><span>Flagged (L+D)</span><span>− ${flagged}</span></div>
+        <div class="gcheck-row"><span>Global unblocked ceiling</span><span style="color:var(--teal)">${gu}</span></div>
+        <div class="gcheck-res">Can fulfill: min(${o.qty}, ${gu}) = ${Math.min(o.qty,gu)}</div>
+      </div>
+      ${rlines}
+    </div>`;
+  }).join('');
+}
+function p4(){
+  const cards=sortedRacks().map(r=>{
+    const tb=activeOrders().reduce((s,o)=>s+(o.alloc[r.id]||0),0);
+    const stale=tb>r.total;
+    const blocked=getRackBlocked(r.id),as=getAssignable(r.id);
+    return`<div class="mvc${stale?' stale':''}">
+      <div class="mvc-hd">
+        <span class="mvc-nm">${r.id}</span>
+        <span style="font-size:10px;color:var(--blue);margin-left:4px">seq:</span>
+        <input id="mvs_${r.id}" type="number" min="1" value="${r.seq}" style="width:42px;height:24px;padding:0 5px;font-size:11px" oninput="updateMvFormula('${r.id}')">
+        ${stale?'<span class="stale-t">stale</span>':''}
+      </div>
+      <div>
+        <label class="mv-lbl">Total qty <span style="color:var(--text3)">(now: ${r.total})</span></label>
+        <div class="mv-ir">
+          <input id="mv_${r.id}" type="number" min="0" value="${r.total}" style="width:70px;height:29px;padding:0 7px;font-size:13px"
+            oninput="(()=>{const v=parseInt(this.value)||0,d=v-${r.total};const el=document.getElementById('mvdf_${r.id}');if(el){el.textContent=(d>0?'+':'')+d;el.style.color=d>0?'var(--green)':d<0?'var(--red)':'var(--text3)';}updateMvFormula('${r.id}')})()">
+          <span id="mvdf_${r.id}" class="mv-diff" style="color:var(--text3)">0</span>
+        </div>
+      </div>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:7px">
+        <div>
+          <label class="mv-lbl" style="color:var(--amber)">Lost flag <span style="color:var(--text3)">(now: ${r.lost})</span></label>
+          <input id="mvl_${r.id}" type="number" min="0" value="${r.lost}" style="width:100%;height:27px;padding:0 6px;font-size:12px;border:1.5px solid var(--amberbd);background:var(--amberdim)" oninput="updateMvFormula('${r.id}')">
+        </div>
+        <div>
+          <label class="mv-lbl" style="color:${DAM_C}">Damaged flag <span style="color:var(--text3)">(now: ${r.damaged})</span></label>
+          <input id="mvd_${r.id}" type="number" min="0" value="${r.damaged}" style="width:100%;height:27px;padding:0 6px;font-size:12px;border:1.5px solid var(--redbd);background:var(--reddim)" oninput="updateMvFormula('${r.id}')">
+        </div>
+      </div>
+      <div class="mv-formula" id="mvfml_${r.id}">
+        ${r.total} &minus; ${blocked}<sub>blk</sub> &minus; ${r.lost}<sub>lost</sub> &minus; ${r.damaged}<sub>dmg</sub> = <strong style="color:var(--green)">${as} assignable</strong>
+      </div>
+    </div>`;
+  }).join('');
+  return`<div class="aph">Edit inventory</div>
+  ${cards||'<div class="empty">No racks</div>'}
+  <div class="sec-head">Add new rack</div>
+  <div class="g3">
+    <div><label class="mv-lbl">Name</label><input id="mv_nn" type="text" placeholder="R6" style="width:100%;height:29px;padding:0 7px;font-size:13px"></div>
+    <div><label class="mv-lbl">Qty</label><input id="mv_nq" type="number" placeholder="100" style="width:100%;height:29px;padding:0 7px;font-size:13px"></div>
+    <div><label class="mv-lbl">Seq</label><input id="mv_ns" type="number" placeholder="${S.sCtr+1}" style="width:100%;height:29px;padding:0 7px;font-size:13px"></div>
+  </div>
+  <button class="btn mt8" style="width:100%;padding:9px" onclick="applyMovement()">Apply all movement</button>
+  <div class="sec-head mt10">Add new order after movement</div>
+  ${addOrderWidget('oq4')}
+  <div class="hint mt6">Movement is unrestricted (any direction). Flags update on Apply. Orders placed here use updated inventory state.</div>`;
+}
+function p5(){
+  if(S.recheckResult&&S.activeOrder){
+    const res=S.recheckResult;const order=getOrder(S.activeOrder);const c=oc(S.activeOrder);
+    const hasFwd=res.fwdThr>-Infinity;
+    const lines=res.report.map(l=>{
+      if(l.same) return`<div class="rcl ok">${l.rackId}(S${l.seq}): ${l.take} — no change</div>`;
+      if(l.dropped&&l.reason==='fulfilled') return`<div class="rcl" style="color:var(--text3)">${l.rackId}: dropped — already fulfilled</div>`;
+      if(l.dropped) return`<div class="rcl chg">${l.rackId}(S${l.seq}): ${l.old} → 0 — depleted. Forward threshold raised to S${l.seq}</div>`;
+      if(l.reduced) return`<div class="rcl chg">${l.rackId}(S${l.seq}): ${l.old} → ${l.take} — only ${l.assignable} available</div>`;
+      if(l.rerouted) return`<div class="rcl rr">${l.rackId}(S${l.seq}): +${l.take} via forward path</div>`;
+      return'';
+    }).join('');
+    const bwdLines=res.skippedBwd.map(s=>`<div class="rcl bwd">${s.rackId}(S${s.seq}): ${s.assignable} avail — backward (S≤${res.fwdThr}), skipped</div>`).join('');
+    const newAllocStr=sortedRacks().filter(r=>res.newAlloc[r.id]).map(r=>`${r.id}(S${r.seq})=${res.newAlloc[r.id]}`).join(' + ')||'—';
+    return`<div class="aph">Recheck — ${S.activeOrder}</div>
+    ${renderSeqPath(hasFwd?res.fwdThr:null)}
+    <div class="fglobal" style="margin-bottom:8px">
+      <div class="ftit">Global check at recheck</div>
+      <div class="fline">Total inventory  : ${res.totalInv}</div>
+      <div class="fline">Committed others : − ${res.totalCommitted}</div>
+      <div class="fline">Flagged (L+D)    : − ${res.totalFlagged}</div>
+      <div class="fline">Global unblocked : ${res.globalUnblocked}</div>
+      <div class="fres">Max fulfillable  : min(${order.qty}, ${res.globalUnblocked}) = ${res.canFulfill}</div>
+    </div>
+    <div class="rcbox">
+      <div class="rct">Rack-level reconciliation</div>
+      ${lines||'<div class="rcl ok">All racks confirmed — no changes</div>'}
+      ${hasFwd?`<div class="fw-banner">Forward path: only seq &gt; ${res.fwdThr}</div>`:''}
+      ${bwdLines}
+    </div>
+    <div class="ocard" style="border-left:3px solid ${c.f}">
+      <div class="oid" style="color:${c.t};margin-bottom:4px">${S.activeOrder} — pick sequence</div>
+      <div class="oalloc">${newAllocStr}</div>
+      ${res.unfulfilled>0?`<div style="font-size:11px;color:var(--red);margin-top:3px">${res.unfulfilled} units NF</div>`:''}
+      ${statusBadge(order.status)}
+    </div>
+    <button class="btn-ok mt8" style="width:100%;padding:9px" onclick="confirmPicked('${S.activeOrder}')">Confirm all picked</button>
+    <button class="btn-sec mt6" style="width:100%;padding:6px" onclick="cancelRecheck()">Cancel</button>`;
+  }
+  const active=S.orders.filter(o=>['allocated','ready','partial','no-stock'].includes(o.status));
+  if(!active.length&&S.orders.length){
+    return`<div class="aph">All picklists done</div>
+    <div style="font-size:13px;color:var(--green);padding:10px 0">All orders processed. Click Next for summary.</div>
+    ${S.orders.filter(o=>o.status==='complete').map(o=>`<div class="ocard"><span class="oid" style="color:${oc(o.id).t}">${o.id}</span> ${statusBadge('complete')}</div>`).join('')}`;
+  }
+  return`<div class="aph">Execute picklists</div>
+  ${renderSeqPath()}
+  ${S.orders.map(o=>{
+    const c=oc(o.id),inactive=['complete','cancelled'].includes(o.status);
+    const isAct=S.activeOrder===o.id;
+    return`<div class="ocard${isAct?' pla':''}" style="border-left:3px solid ${c.f};${inactive?'opacity:.5':''}">
+      <div style="display:flex;align-items:center;gap:7px;margin-bottom:3px">
+        <span class="oid" style="color:${c.t}">${o.id}</span>
+        <span style="font-size:11px;color:var(--text2)">${o.qty} units</span>
+        ${statusBadge(o.status)}
+      </div>
+      ${!inactive?`<div class="oalloc">${allocStr(o.alloc)}</div>`:''}
+      ${!inactive&&!isAct?`<button class="btn btn-sm mt6" onclick="startPicklist('${o.id}')">Start picklist</button>`:''}
+    </div>`;
+  }).join('')}
+  <div class="hint mt6">Recheck is instantaneous. Shows: global unblocked ceiling → rack reconciliation → forward-path rerouting.</div>`;
+}
+function p6(){
+  const done=S.orders.filter(o=>o.status==='complete');
+  const notDone=S.orders.filter(o=>o.status!=='complete');
+  return`<div class="aph">Order outcomes</div>
+  ${done.map(o=>`<div class="ocard" style="border-left:3px solid ${oc(o.id).f}"><span class="oid" style="color:${oc(o.id).t}">${o.id} — ${o.qty} units</span> ${statusBadge('complete')}</div>`).join('')}
+  ${notDone.map(o=>`<div class="ocard" style="border-left:3px solid var(--red)"><span class="oid" style="color:var(--red)">${o.id} — ${o.qty} units</span> ${statusBadge(o.status)}${o.unfulfilled>0?`<div style="font-size:11px;color:var(--red);margin-top:2px">${o.unfulfilled} units NF</div>`:''}</div>`).join('')}
+  <div class="divider mt10"></div>
+  <div class="aph">Remaining inventory</div>
+  ${sortedRacks().filter(r=>r.total>0).map(r=>`<div class="smrow"><span style="font-weight:700;font-family:var(--mono)">${r.id}<span style="font-size:10px;color:var(--blue)"> S${r.seq}</span></span><span style="color:var(--text2);font-family:var(--mono)">${r.total} units</span></div>`).join('')||'<div class="empty">All racks empty</div>'}
+  <div class="fglobal mt10"><div class="ftit">Final state</div>
+    <div class="fline">${done.length} orders fulfilled — ${done.reduce((s,o)=>s+o.qty,0)} units picked</div>
+    <div class="fline">${notDone.length} orders not fulfilled</div>
+    <div class="fres">Remaining inventory: ${getTotalInventory()} units</div>
+  </div>
+  <button class="btn mt10" style="width:100%;padding:9px" onclick="resetGame()">Reset and play again</button>`;
+}
+
+/* ── RENDER ───────────────────────────────────────────────────────── */
+function renderActionOnly(){
+  const el=document.getElementById('ac');if(!el)return;
+  const fn=[p0,p1,p2,p3,p4,p5,p6];
+  el.innerHTML=(fn[S.phase]||p0)();
+}
+function getFwdHL(){
+  if(S.phase===5&&S.recheckResult&&S.recheckResult.fwdThr>-Infinity)return S.recheckResult.fwdThr;
+  return null;
+}
+function render(){
+  const ph=PHASES[S.phase]||PHASES[0];
+  const fwdHL=getFwdHL();
+  const titles=['Set up your racks','Flag damaged / lost inventory','Place orders','Review picklist allocations','Movement + new orders','Execute picklists','Simulation complete'];
+  const nextLbls=['Continue to flags','Continue to orders','Continue to review','Continue to movement','Continue to picklists','View summary'];
+  const fn=[p0,p1,p2,p3,p4,p5,p6];
+  ROOT().innerHTML=`
+  <div class="pb">${PHASES.map((_,i)=>`<div class="pd${i<S.phase?' done':i===S.phase?' cur':''}"></div>`).join('')}</div>
+  <span class="ptag" style="background:${ph.bg};color:${ph.tc}">${ph.label}</span>
+  <div class="ptitle">${titles[S.phase]}</div>
+  <div class="pdesc">${['Add warehouse racks. Each rack gets a sequence number — this defines the forward pick path. Lower sequence = picked first.','Flag any inventory as pending lost or pending damaged. Flagged units are excluded from every assignable calculation.','Add incoming orders. Allocation follows: check global unblocked ceiling → then allocate rack-by-rack in sequence.','Review all picklist allocations. See the global check and rack-level formula for each allocation.','Simulate inventory movement in any direction. Edit flags (lost / damaged). Add brand-new racks. Place new orders against updated state.','Execute picklists. Recheck is instantaneous at crate scan. Shows: global ceiling → rack reconciliation → forward-path rerouting for any deficit.','Simulation complete.'][S.phase]}</div>
+  ${S.racks.length>0?renderInvStrip():''}
+  ${renderLegend()}
+  <div class="split">
+    <div class="rp">
+      <div class="pnl-h">Rack inventory <span style="font-size:10px;font-weight:500;letter-spacing:0;color:var(--blue)">sorted by sequence →</span></div>
+      <div class="racks">${renderRackBars(fwdHL)}</div>
+      ${fwdHL!==null?'<div style="font-size:10px;color:var(--text3);margin-top:10px;line-height:1.6">Blue = forward candidates &nbsp;|&nbsp; Red = threshold (last stale rack) &nbsp;|&nbsp; Italic = backward (blocked)</div>':''}
+    </div>
+    <div class="ap"><div id="ac">${(fn[S.phase]||p0)()}</div></div>
+  </div>
+  <div class="logwrap">
+    <div class="logh">Event log</div>
+    ${S.log.slice(0,12).map(l=>`<div class="le${l.c?' '+l.c:''}">${l.t}</div>`).join('')||'<div class="le">No events yet</div>'}
+  </div>
+  <div class="nav">
+    <button class="btn-sec" onclick="prevPhase()" ${S.phase===0?'disabled':''}>Back</button>
+    <span class="sc">Phase ${S.phase+1} / 7 — ${ph.label}</span>
+    ${S.phase<6?`<button class="btn" onclick="nextPhase()" ${!canAdvance()?'disabled':''}>${nextLbls[S.phase]}</button>`:'<span></span>'}
+  </div>`;
+}
+
+render();
+</script>
+</body>
+</html>
